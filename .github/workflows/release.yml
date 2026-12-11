@@ -1,0 +1,53 @@
+name: Release
+
+# Publishes to NuGet when a v* tag is pushed, after the tests pass.
+# Uses NuGet trusted publishing (OIDC): no API key secret. On nuget.org add a trusted publishing policy for this
+# repository, the workflow file release.yml and the environment `nuget`, and set the repository variable NUGET_USER
+# to the nuget.org user name that owns the policy.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test -c Release
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Check the tag matches the package version
+        run: |
+          version="$(dotnet msbuild src/Prawnwire/Prawnwire.csproj -getProperty:Version)"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package version ${version}" >&2
+            exit 1
+          fi
+      - run: dotnet pack -c Release -o artifacts
+      # The key lasts an hour and works once, so it is requested just before the push.
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - run: >-
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
