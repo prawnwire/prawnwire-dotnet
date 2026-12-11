@@ -66,9 +66,10 @@ internal sealed class MockServer : IAsyncDisposable
                 _connections.Add(ServeAsync(client, number));
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (_stop.IsCancellationRequested)
         {
-            // Disposal.
+            // Disposal. Stop() can land between two accepts, and AcceptTcpClientAsync then reports that the listener
+            // is not listening before it looks at the cancelled token.
         }
     }
 
