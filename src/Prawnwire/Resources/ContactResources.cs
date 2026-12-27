@@ -1,7 +1,7 @@
 namespace Prawnwire;
 
 /// <summary>Newsletter contacts. Needs an organization with Newsletters turned on.</summary>
-public sealed class ContactsResource
+public sealed partial class ContactsResource
 {
     private readonly Transport _transport;
 
@@ -16,7 +16,7 @@ public sealed class ContactsResource
     {
         request ??= new ListContactsRequest();
         var query = Transport.Query(
-            ("email", request.Email), ("limit", request.Limit), ("offset", request.Offset), ("status", request.Status),
+            ("email", request.Email), ("user_id", request.UserId), ("limit", request.Limit), ("offset", request.Offset), ("status", request.Status),
             ("tag", request.Tag));
         return _transport.GetAsync<ContactPage>("/contacts" + query, cancellationToken);
     }
@@ -39,13 +39,21 @@ public sealed class ContactsResource
     public Task<Contact> AddTagAsync(string email, string tag, CancellationToken cancellationToken = default) =>
         _transport.DataAsync<Contact>(HttpMethod.Post, "/contacts/tags", new { email, tag }, cancellationToken);
 
+    /// <summary>Adds a tag to the contact with this user id. Needs <c>contacts:write</c>.</summary>
+    public Task<Contact> AddTagByUserIdAsync(string userId, string tag, CancellationToken cancellationToken = default) =>
+        _transport.DataAsync<Contact>(HttpMethod.Post, "/contacts/tags", new { user_id = userId, tag }, cancellationToken);
+
+    /// <summary>Removes a tag from the contact with this user id. Needs <c>contacts:write</c>.</summary>
+    public Task<Contact> RemoveTagByUserIdAsync(string userId, string tag, CancellationToken cancellationToken = default) =>
+        _transport.DataAsync<Contact>(HttpMethod.Post, "/contacts/tags/remove", new { user_id = userId, tag }, cancellationToken);
+
     /// <summary>Removes a tag from a contact. Needs <c>contacts:write</c>.</summary>
     public Task<Contact> RemoveTagAsync(string email, string tag, CancellationToken cancellationToken = default) =>
         _transport.DataAsync<Contact>(HttpMethod.Post, "/contacts/tags/remove", new { email, tag }, cancellationToken);
 }
 
 /// <summary>Newsletter contact lists.</summary>
-public sealed class ListsResource
+public sealed partial class ListsResource
 {
     private readonly Transport _transport;
 
@@ -57,7 +65,7 @@ public sealed class ListsResource
 }
 
 /// <summary>Newsletter contact fields.</summary>
-public sealed class FieldsResource
+public sealed partial class FieldsResource
 {
     private readonly Transport _transport;
 

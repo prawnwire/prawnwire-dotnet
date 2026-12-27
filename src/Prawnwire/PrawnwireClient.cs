@@ -51,6 +51,20 @@ public sealed class PrawnwireClient
         Hooks = new HooksResource(_transport);
         AgentMailboxes = new AgentMailboxesResource(_transport);
         AgentWebhooks = new AgentWebhooksResource(_transport);
+        Templates = new TemplatesResource(_transport);
+        Events = new EventsResource(_transport);
+        Segments = new SegmentsResource(_transport);
+        Forms = new FormsResource(_transport);
+        Goals = new GoalsResource(_transport);
+        Folders = new FoldersResource(_transport);
+        Campaigns = new CampaignsResource(_transport);
+        Flows = new FlowsResource(_transport);
+        Newsletters = new NewslettersResource(_transport);
+        Themes = new ThemesResource(_transport);
+        Components = new ComponentsResource(_transport);
+        Footers = new FootersResource(_transport);
+        Assets = new AssetsResource(_transport);
+        SendingAddresses = new SendingAddressesResource(_transport);
     }
 
     /// <summary>Sending, and reading message activity.</summary>
@@ -88,6 +102,48 @@ public sealed class PrawnwireClient
 
     /// <summary>Webhook endpoints for agent mailbox events.</summary>
     public AgentWebhooksResource AgentWebhooks { get; }
+
+    /// <summary>Your own templates, for sending with <see cref="EmailsResource.SendWithTemplateAsync"/>. Needs the <c>templates</c> scope.</summary>
+    public TemplatesResource Templates { get; }
+
+    /// <summary>Events about your contacts. They start flows and show in a contact's history.</summary>
+    public EventsResource Events { get; }
+
+    /// <summary>Saved segments of a list.</summary>
+    public SegmentsResource Segments { get; }
+
+    /// <summary>Signup forms.</summary>
+    public FormsResource Forms { get; }
+
+    /// <summary>Goals a campaign is measured against.</summary>
+    public GoalsResource Goals { get; }
+
+    /// <summary>Folders for campaigns, flows and components.</summary>
+    public FoldersResource Folders { get; }
+
+    /// <summary>Newsletter campaigns.</summary>
+    public CampaignsResource Campaigns { get; }
+
+    /// <summary>Automated flows.</summary>
+    public FlowsResource Flows { get; }
+
+    /// <summary>Render, check and test an email before it goes out.</summary>
+    public NewslettersResource Newsletters { get; }
+
+    /// <summary>Email themes.</summary>
+    public ThemesResource Themes { get; }
+
+    /// <summary>Reusable blocks for emails.</summary>
+    public ComponentsResource Components { get; }
+
+    /// <summary>Email footers.</summary>
+    public FootersResource Footers { get; }
+
+    /// <summary>Images for emails.</summary>
+    public AssetsResource Assets { get; }
+
+    /// <summary>The addresses a list can send from.</summary>
+    public SendingAddressesResource SendingAddresses { get; }
 
     /// <summary>The organization and API key the client is authenticated as. Needs no scope.</summary>
     public Task<Me> MeAsync(CancellationToken cancellationToken = default) => _transport.GetAsync<Me>("/me", cancellationToken);

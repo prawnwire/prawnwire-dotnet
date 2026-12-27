@@ -60,6 +60,37 @@ foreach (var (user, result) in users.Zip(results))
 }
 ```
 
+## Send with a template
+
+Write a template once, then send it with the values for each message.
+
+```csharp
+await client.Templates.CreateAsync(new JsonObject
+{
+    ["Name"] = "Receipt",
+    ["Alias"] = "receipt",
+    ["Subject"] = "Receipt {{receipt_id}}",
+    ["HtmlBody"] = "<p>Hi {{name}}, thanks for your order.</p>",
+});
+
+var sent = await client.Emails.SendWithTemplateAsync(new SendWithTemplateRequest
+{
+    From = "Northwind <billing@example.com>",
+    To = "ada@example.com",
+    TemplateAlias = "receipt", // or TemplateId = 7
+    TemplateModel = new Dictionary<string, object?> { ["name"] = "Ada", ["receipt_id"] = "R-7" },
+});
+Console.WriteLine(sent.MessageId);
+```
+
+A `SendWithTemplateRequest` has the properties of `SendEmailRequest` except `Subject`, `Html` and `Text`, plus `TemplateId` or `TemplateAlias` and
+`TemplateModel`. The keys of the model are yours and are never renamed. A value the template writes outside any section is required:
+leave it out and the call throws a `PrawnwireException` with code 1120. `SendBatchWithTemplatesAsync(messages)` sends up to 500 and
+returns one result per message, like `SendBatchAsync`.
+
+The template routes are Postmark style, so `Templates.ListAsync`, `GetAsync`, `EditAsync`, `DeleteAsync`, `StatsAsync` and `ValidateAsync` take
+and return `JsonObject`s with PascalCase names (`TemplateId`, `HtmlBody`). They need the `templates` scope.
+
 ## Dependency injection
 
 `AddPrawnwire` registers `PrawnwireClient` on top of `IHttpClientFactory`, with the `Authorization` header redacted
@@ -154,6 +185,37 @@ code expects.
 
 The client does not retry on its own, and never sleeps. A send that failed with `timeout` or `network_error` may still
 have been accepted.
+
+## Events, audiences and campaigns
+
+The rest of the Newsletters API has one resource each on the client. A call takes its body (or query) as a `JsonObject` and returns a
+`JsonNode` under the names the API uses, such as `user_id` and `created_at`, with a lone `data` unwrapped. Documents you write (`blocks`,
+`steps`, `criteria`, `fields`, `properties`) are never touched. A contact is also found by `UserId`.
+
+| Resource | Methods |
+|---|---|
+| `Events` | `SendAsync`, `BatchAsync`, `NamesAsync`, `DeclareAsync` |
+| `Contacts` | `BatchAsync`, `DeleteAsync`, `SuppressionAsync`, `SuppressionRemoveAsync`, `AddTagByUserIdAsync`, `RemoveTagByUserIdAsync` |
+| `Lists`, `Fields` | `GetAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`, `SetFooterAsync`; `Fields.CreateAsync`, `Fields.DeleteAsync` |
+| `Segments`, `Forms`, `Goals` | `ListAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`; `Segments.CountAsync` |
+| `Folders` | `ListAsync`, `CreateAsync`, `RenameAsync`, `DeleteAsync`, `MoveAsync` |
+| `Campaigns` | `ListAsync`, `CreateAsync`, `GetAsync`, `UpdateAsync`, `DuplicateAsync`, `SubmitAsync`, `ScheduleAsync`, `PauseAsync`, `ResumeAsync`, `CancelAsync`, `ReportAsync`, `AttachGoalAsync` |
+| `Flows` | `ListAsync`, `CreateAsync`, `GetAsync`, `UpdateAsync`, `DuplicateAsync`, `TurnOnAsync`, `TurnOffAsync`, `PauseAsync`, `ResumeAsync`, `StopAsync`, `BackfillAsync`, `ReportAsync` |
+| `Newsletters` | `RenderAsync`, `CheckAsync`, `TestAsync` |
+| `Themes`, `Footers`, `Components`, `Assets` | `ListAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`, plus `SetDefaultAsync`, `GetAsync` and `UploadAsync` where they apply |
+| `SendingAddresses` | `ListAsync` |
+| `Suppressions` | `SettingsAsync`, `UpdateSettingsAsync` |
+
+```csharp
+await client.Events.SendAsync(new JsonObject
+{
+    ["name"] = "plan_upgraded",
+    ["user_id"] = "usr_42",
+    ["properties"] = new JsonObject { ["plan"] = "pro" },
+    ["idempotency_key"] = "evt-1",
+});
+var campaign = await client.Campaigns.GetAsync(campaignId);
+```
 
 ## Agent mailboxes
 

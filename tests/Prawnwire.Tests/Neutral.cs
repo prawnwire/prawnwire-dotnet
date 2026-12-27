@@ -29,7 +29,9 @@ internal static class Neutral
         },
     };
 
-    public static JsonElement Result(object? value) => value is AttachmentDownload download
+    public static JsonElement Result(object? value) => value is System.Text.Json.Nodes.JsonNode node
+        ? JsonSerializer.SerializeToElement(WireNames.ToNeutral(node))
+        : value is AttachmentDownload download
         ? JsonSerializer.SerializeToElement(new
         {
             contentBase64 = Convert.ToBase64String(download.Content),
@@ -122,7 +124,14 @@ internal static class Neutral
 
         if (type == typeof(object))
         {
-            return isString ? value.GetString() : (object)value.GetInt64();
+            return value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number => value.GetInt64(),
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => value.Clone(),
+            };
         }
 
         if (type.IsArray || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
