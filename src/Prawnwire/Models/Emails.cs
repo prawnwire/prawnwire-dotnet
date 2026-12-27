@@ -69,6 +69,73 @@ public sealed class SendEmailRequest
 }
 
 /// <summary>
+/// A message to send with a template: the fields of <see cref="SendEmailRequest"/> without a subject or a body, plus the
+/// template and the values it writes. Set <see cref="TemplateId"/> or <see cref="TemplateAlias"/>.
+/// </summary>
+public sealed class SendWithTemplateRequest
+{
+    /// <summary>The sender on a verified domain.</summary>
+    [JsonPropertyName("From")]
+    public required string From { get; init; }
+
+    /// <summary>At least one recipient.</summary>
+    [JsonPropertyName("To")]
+    public required Recipients To { get; init; }
+
+    /// <summary>Copy recipients.</summary>
+    [JsonPropertyName("Cc")]
+    public Recipients? Cc { get; init; }
+
+    /// <summary>Blind copy recipients.</summary>
+    [JsonPropertyName("Bcc")]
+    public Recipients? Bcc { get; init; }
+
+    /// <summary>Where replies go.</summary>
+    [JsonPropertyName("ReplyTo")]
+    public Recipients? ReplyTo { get; init; }
+
+    /// <summary>The template's number.</summary>
+    [JsonPropertyName("TemplateId")]
+    public int? TemplateId { get; init; }
+
+    /// <summary>The template's alias.</summary>
+    [JsonPropertyName("TemplateAlias")]
+    public string? TemplateAlias { get; init; }
+
+    /// <summary>The values the template writes. The keys are yours and are sent as written.</summary>
+    [JsonPropertyName("TemplateModel")]
+    public required IReadOnlyDictionary<string, object?> TemplateModel { get; init; }
+
+    /// <summary>Custom headers.</summary>
+    [JsonPropertyName("Headers")]
+    public EmailHeaders? Headers { get; init; }
+
+    /// <summary>A free-form tag, filterable in activity.</summary>
+    [JsonPropertyName("Tag")]
+    public string? Tag { get; init; }
+
+    /// <summary>Up to 10 fields of your own. The keys are sent as written.</summary>
+    [JsonPropertyName("Metadata")]
+    public IReadOnlyDictionary<string, string>? Metadata { get; init; }
+
+    /// <summary>Attached files.</summary>
+    [JsonPropertyName("Attachments")]
+    public IReadOnlyList<EmailAttachment>? Attachments { get; init; }
+
+    /// <summary>The stream to send on: <c>outbound</c>, the only one templates use.</summary>
+    [JsonPropertyName("MessageStream")]
+    public string? MessageStream { get; init; }
+
+    /// <summary>Accepted and ignored by the API.</summary>
+    [JsonPropertyName("InlineCss")]
+    public bool? InlineCss { get; init; }
+
+    /// <summary>Adds the recipient to your contacts.</summary>
+    [JsonPropertyName("AddToContacts")]
+    public bool? AddToContacts { get; init; }
+}
+
+/// <summary>
 /// Custom headers, kept in the order added. Use a collection initializer (<c>new() { { "X-Trace", "abc" } }</c>,
 /// where a name may repeat) or assign a <see cref="Dictionary{TKey, TValue}"/>.
 /// </summary>

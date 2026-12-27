@@ -77,9 +77,11 @@ internal sealed partial class Transport
         return query.ToString();
     }
 
-    internal async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
+    internal async Task<T> SendAsync<T>(
+        HttpMethod method, string path, object? body, CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? headers = null)
     {
-        var (response, content) = await ExchangeAsync(method, path, body, "application/json", cancellationToken).ConfigureAwait(false);
+        var (response, content) = await ExchangeAsync(method, path, body, "application/json", cancellationToken, headers).ConfigureAwait(false);
         using (response)
         {
             var status = (int)response.StatusCode;
@@ -92,6 +94,36 @@ internal sealed partial class Transport
                 throw InvalidResponse(status, exception);
             }
         }
+    }
+
+    /// <summary>A query string from the members of an object. A member that is null is left out.</summary>
+    internal static string Query(System.Text.Json.Nodes.JsonObject? parameters) =>
+        parameters is null
+            ? ""
+            : Query(parameters.Where(entry => entry.Value is not null)
+                .Select(entry => (entry.Key, (object?)entry.Value!.ToString().Trim('"'))).ToArray());
+
+    /// <summary>
+    /// A call whose body and answer are JSON objects under the API's own names. A body with <c>data</c> and nothing
+    /// else comes back as that <c>data</c>. <paramref name="idempotencyHeader"/> names the header that carries the
+    /// body's <c>idempotency_key</c>.
+    /// </summary>
+    internal async Task<System.Text.Json.Nodes.JsonNode> GenericAsync(
+        HttpMethod method, string path, System.Text.Json.Nodes.JsonObject? body, string? idempotencyHeader,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<string, string>? headers = null;
+        if (idempotencyHeader is not null && body is not null)
+        {
+            body = (System.Text.Json.Nodes.JsonObject)body.DeepClone();
+            if (body.Remove("idempotency_key", out var key) && key is not null)
+            {
+                headers = new Dictionary<string, string> { [idempotencyHeader] = key.GetValue<string>() };
+            }
+        }
+
+        var answer = await SendAsync<System.Text.Json.Nodes.JsonNode>(method, path, body, cancellationToken, headers).ConfigureAwait(false);
+        return answer is System.Text.Json.Nodes.JsonObject { Count: 1 } only && only["data"] is { } data ? data.DeepClone() : answer;
     }
 
     internal Task<T> GetAsync<T>(string path, CancellationToken cancellationToken) =>
@@ -120,12 +152,18 @@ internal sealed partial class Transport
 
     /// <summary>Returns a 2xx answer with its whole body; anything else is thrown.</summary>
     private async Task<(HttpResponseMessage Response, byte[] Content)> ExchangeAsync(
-        HttpMethod method, string path, object? body, string accept, CancellationToken cancellationToken)
+        HttpMethod method, string path, object? body, string accept, CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? headers = null)
     {
         using var request = new HttpRequestMessage(method, _baseUrl + path);
         request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _apiKey);
         request.Headers.TryAddWithoutValidation("Accept", accept);
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
+        {
+            request.Headers.TryAddWithoutValidation(name, value);
+        }
+
         // SocketsHttpHandler re-sends a request without content, up to three times, when the connection drops before an
         // answer. This client never retries, so every request has content, empty when there is no body.
         request.Content = new ByteArrayContent(body is null ? [] : JsonSerializer.SerializeToUtf8Bytes(body, body.GetType(), Json));

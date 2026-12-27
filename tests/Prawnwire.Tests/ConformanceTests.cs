@@ -155,8 +155,17 @@ public sealed class ConformanceTests(ExecutionLog log) : IClassFixture<Execution
                 int? limit = input.TryGetProperty("limit", out var value) ? value.GetInt32() : null;
                 return await client.Contacts.RecentAsync(Text("event"), limit, ct);
             case "contacts.get": return await client.Contacts.GetAsync(Text("contactId"), ct);
-            case "contacts.addTag": return await client.Contacts.AddTagAsync(Text("email"), Text("tag"), ct);
-            case "contacts.removeTag": return await client.Contacts.RemoveTagAsync(Text("email"), Text("tag"), ct);
+            case "contacts.addTag":
+                return input.TryGetProperty("userId", out _)
+                    ? await client.Contacts.AddTagByUserIdAsync(Text("userId"), Text("tag"), ct)
+                    : await client.Contacts.AddTagAsync(Text("email"), Text("tag"), ct);
+            case "contacts.removeTag":
+                return input.TryGetProperty("userId", out _)
+                    ? await client.Contacts.RemoveTagByUserIdAsync(Text("userId"), Text("tag"), ct)
+                    : await client.Contacts.RemoveTagAsync(Text("email"), Text("tag"), ct);
+            case "emails.sendWithTemplate": return await client.Emails.SendWithTemplateAsync(In<SendWithTemplateRequest>(), ct);
+            case "emails.sendBatchWithTemplates":
+                return await client.Emails.SendBatchWithTemplatesAsync(Member<SendWithTemplateRequest[]>("messages"), ct);
             case "lists.list": return await client.Lists.ListAsync(ct);
             case "fields.list": return await client.Fields.ListAsync(ct);
             case "tags.list": return await client.Tags.ListAsync(ct);
@@ -212,8 +221,32 @@ public sealed class ConformanceTests(ExecutionLog log) : IClassFixture<Execution
             case "agentWebhooks.test": return await client.AgentWebhooks.TestAsync(Text("id"), ct);
             case "agentWebhooks.resend":
                 return await client.AgentWebhooks.ResendAsync(Text("id"), Text("deliveryId"), ct);
-            default: throw new NotSupportedException($"The harness has no call for {operation}.");
+            default:
+                if (GenericOperations.Table.TryGetValue(operation, out var generic))
+                {
+                    return await CallGenericAsync(client, generic, input, ct);
+                }
+
+                throw new NotSupportedException($"The harness has no call for {operation}.");
         }
+    }
+
+    private static async Task<object?> CallGenericAsync(
+        PrawnwireClient client,
+        (string Style, string[] Path, Func<PrawnwireClient, string[], System.Text.Json.Nodes.JsonObject?, CancellationToken, Task<System.Text.Json.Nodes.JsonNode>> Call) generic,
+        JsonElement input,
+        CancellationToken ct)
+    {
+        var rest = System.Text.Json.Nodes.JsonNode.Parse(input.GetRawText())!.AsObject();
+        var ids = new string[generic.Path.Length];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            ids[i] = rest[generic.Path[i]]!.GetValue<string>();
+            rest.Remove(generic.Path[i]);
+        }
+
+        var payload = rest.Count == 0 ? null : WireNames.ToWire(rest, generic.Style)!.AsObject();
+        return await generic.Call(client, ids, payload, ct);
     }
 
     private static void AssertError(JsonElement expected, PrawnwireException error)

@@ -21,6 +21,26 @@ public sealed class EmailsResource
         IEnumerable<SendEmailRequest> messages, CancellationToken cancellationToken = default) =>
         await _transport.PostAsync<BatchResult[]>("/email/batch", messages.ToArray(), cancellationToken).ConfigureAwait(false);
 
+    /// <summary>
+    /// Sends one message with a template. Needs the <c>email:send</c> scope. A model that lacks a value the template
+    /// needs is refused with code 1120.
+    /// </summary>
+    /// <exception cref="PrawnwireException">The API refused the message, or the request failed.</exception>
+    public Task<SendEmailResult> SendWithTemplateAsync(
+        SendWithTemplateRequest message, CancellationToken cancellationToken = default) =>
+        _transport.PostAsync<SendEmailResult>("/email/withTemplate", message, cancellationToken);
+
+    /// <summary>
+    /// Sends up to 500 template messages in one request and returns one result per message, in order, like
+    /// <see cref="SendBatchAsync"/>. Needs the <c>email:send</c> scope.
+    /// </summary>
+    /// <exception cref="PrawnwireException">The whole request failed.</exception>
+    public async Task<IReadOnlyList<BatchResult>> SendBatchWithTemplatesAsync(
+        IEnumerable<SendWithTemplateRequest> messages, CancellationToken cancellationToken = default) =>
+        await _transport.PostAsync<BatchResult[]>(
+            "/email/batchWithTemplates", new Dictionary<string, object> { ["Messages"] = messages.ToArray() },
+            cancellationToken).ConfigureAwait(false);
+
     /// <summary>Lists sent and queued messages, newest first. Needs the <c>email:read</c> scope.</summary>
     public Task<EmailList> ListAsync(ListEmailsRequest? request = null, CancellationToken cancellationToken = default)
     {
@@ -40,7 +60,7 @@ public sealed class EmailsResource
 }
 
 /// <summary>Addresses the organization will not send to.</summary>
-public sealed class SuppressionsResource
+public sealed partial class SuppressionsResource
 {
     private readonly Transport _transport;
 

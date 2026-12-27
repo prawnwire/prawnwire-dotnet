@@ -5,8 +5,18 @@ namespace Prawnwire;
 /// <summary>A newsletter contact to create or update, found by <see cref="Email"/>.</summary>
 public sealed class UpsertContactRequest
 {
-    /// <summary>The contact's address.</summary>
-    public required string Email { get; init; }
+    /// <summary>The contact's address. A new contact needs one; an existing one can be found by <see cref="UserId"/> alone.</summary>
+    public string? Email { get; init; }
+
+    /// <summary>Your own id for the contact, unique in the organization. Set <see cref="Email"/>, this or both.</summary>
+    public string? UserId { get; init; }
+
+    /// <summary>A language tag such as <c>en</c> or <c>pt-BR</c>. Leave unset to keep it; set <see langword="null"/> to clear it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string?> Language { get; init; }
+
+    /// <summary><see langword="false"/> keeps a new contact out of the audience, or unsubscribes an existing one.</summary>
+    public bool? Subscribed { get; init; }
 
     /// <summary>Leave unset to keep the name; set <see langword="null"/> to clear it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -45,8 +55,15 @@ public sealed class Contact
     /// <summary>The address.</summary>
     public string Email { get; init; } = "";
 
+    /// <summary>Your own id for the contact, or <see langword="null"/>.</summary>
+    public string? UserId { get; init; }
+
     /// <summary>The name.</summary>
     public string? Name { get; init; }
+
+    /// <summary>The language tag, such as <c>en</c>; <see langword="null"/> when the API sends none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Language { get; init; }
 
     /// <summary><c>subscribed</c>, <c>unsubscribed</c>, <c>bounced</c> or <c>complained</c>.</summary>
     public string Status { get; init; } = "";
@@ -86,6 +103,9 @@ public sealed class ListContactsRequest
 {
     /// <summary>An exact lookup. When set, the API ignores everything else and gives no total.</summary>
     public string? Email { get; init; }
+
+    /// <summary>An exact lookup by your own id, like <see cref="Email"/>.</summary>
+    public string? UserId { get; init; }
 
     /// <summary>Page size, 1 to 200. The API defaults to 50.</summary>
     public int? Limit { get; init; }
